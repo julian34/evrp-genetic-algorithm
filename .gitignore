@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.env
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data dan hasil run (folder tetap ada lewat .gitkeep)
+data/*
+!data/.gitkeep
+!data/vehicles.csv
+figures/*
+!figures/.gitkeep
+!figures/peta_customers_seed_42_20261201_222918.png
+results/*
+!results/.gitkeep
+
+# Laporan: hanya Revisi yang di-upload
+laporan/*
+!laporan/Revisi.tex
+!laporan/Revisi.pdf
+!laporan/revisi_data/
+laporan/revisi_data/*
+!laporan/revisi_data/.gitkeep
+
+# Sisa kompilasi LaTeX
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+
+# Catatan pribadi
+Persiapan dan OOP.md
+Penjelasan_Sederhana_UAS_TAO_Untuk_S1.md
+Rangkuman_UAS_TAO_HF_EVRPTW_PC.md

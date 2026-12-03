@@ -1,0 +1,1456 @@
+
+\documentclass[12pt,a4paper]{article}
+
+% =====================================
+% PACKAGE
+% =====================================
+
+\usepackage[indonesian]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{pdflscape}
+\usepackage[table]{xcolor}
+\usepackage{numprint}
+\npthousandsep{.}
+\usepackage{adjustbox}
+\usepackage{csvsimple}
+\usepackage{hyperref}
+\usepackage{etoolbox}
+\usepackage{csvsimple}
+\usepackage{adjustbox}
+
+% =====================================
+% PENGATURAN HALAMAN
+% =====================================
+
+\geometry{
+    left=3cm,
+    right=3cm,
+    top=3cm,
+    bottom=3cm
+}
+
+% =====================================
+% KONFIGURASI DATA
+% =====================================
+
+\input{config/dataset}
+
+% =====================================
+% DOKUMEN
+% =====================================
+
+\begin{document}
+
+\section{Tahapan Penelitian}
+
+\subsection{Variabel dan Parameter}
+
+Dalam permasalahan optimasi rute kendaraan listrik, indeks $i$ dan $j$
+menyatakan titik, $k$ menyatakan kendaraan, dan $s$ menyatakan stasiun
+pengisian kendaraan listrik umum (SPKLU). Parameter merupakan masukan yang
+telah diketahui, sedangkan variabel keputusan ditentukan oleh program.
+
+\subsubsection{Parameter}
+
+\begin{longtable}{@{}p{2.5cm}p{9cm}p{2.5cm}@{}}
+\toprule
+Notasi & Keterangan & Nilai/satuan \\
+\midrule
+\endhead
+$d_{ij}$ & Jarak Manhattan dari titik $i$ ke titik $j$ & km \\
+$q_i$ & Permintaan pelanggan di titik $i$ & 2--7 unit \\
+$a_i, b_i$ & Awal dan akhir jendela waktu untuk memulai layanan di titik $i$ & waktu \\
+$\tau$ & Waktu tempuh per satuan jarak & 2 menit/km \\
+$\sigma$ & Durasi pelayanan & 10 menit \\
+$p$ & Laju pengisian energi & 0,5 kWh/menit \\
+$Q_k$ & Kapasitas muatan kendaraan $k$ & 10--30 unit \\
+$B_k$ & Kapasitas baterai kendaraan $k$ & 35--60 kWh \\
+$h_k$ & Konsumsi energi kendaraan $k$ per satuan jarak & 0,8--1,2 kWh/km \\
+$f_k$ & Biaya tetap penggunaan kendaraan $k$ & Rp70--210 ribu \\
+$c_d, c_p, c_e$ & Tarif jarak, pengemudi, dan pengisian energi di SPKLU & sesuai tarif \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Variabel Keputusan dan Variabel Turunan}
+
+Program menentukan variabel keputusan berikut untuk membentuk rute dan
+menetapkan pengisian energi:
+
+\begin{itemize}
+    \item $x_{ijk}$ bernilai 1 jika kendaraan $k$ bergerak dari titik $i$
+    ke titik $j$, dan 0 jika tidak.
+    \item $y_k$ bernilai 1 jika kendaraan $k$ digunakan, dan 0 jika tidak.
+    \item $g_{sk}$ adalah jumlah energi yang diisi kendaraan $k$ di stasiun
+    $s$, dalam kWh.
+\end{itemize}
+
+Berdasarkan pilihan tersebut, $A_{ik}$ menyatakan waktu kedatangan kendaraan
+$k$ di titik $i$, $T_{ik}$ menyatakan waktu mulai pelayanan, dan $E_{ik}$
+menyatakan sisa energi saat kendaraan tiba di titik tersebut. Waktu dinyatakan
+dalam jam dan energi dalam kWh.
+
+\subsection{Aturan Optimasi Rute}
+
+Misalkan $C$ adalah himpunan pelanggan, $N$ himpunan seluruh titik, dan
+titik 0 adalah depot. Rute yang dihasilkan harus memenuhi aturan berikut.
+
+\begin{enumerate}
+    \item \textbf{Setiap pelanggan dilayani tepat satu kali.} Setiap titik
+    pelanggan dikunjungi oleh tepat satu kendaraan:
+    \[
+        \sum_k \sum_{j \in N} x_{ijk} = 1, \qquad i \in C.
+    \]
+
+    \item \textbf{Rute berawal dan berakhir di depot.} Kendaraan yang
+    digunakan berangkat dari depot dan kembali ke depot. Pada setiap titik
+    yang dikunjungi, jumlah perjalanan masuk sama dengan jumlah perjalanan
+    keluar:
+    \[
+        \sum_{j \in N} x_{0jk} = \sum_{i \in N} x_{i0k} = y_k,
+        \qquad
+        \sum_{i \in N} x_{ijk} = \sum_{i \in N} x_{jik}.
+    \]
+
+    \item \textbf{Kapasitas muatan tidak dilampaui.} Total permintaan
+    pelanggan yang dilayani kendaraan $k$ tidak melebihi kapasitasnya:
+    \[
+        \sum_{i \in C} q_i \sum_{j \in N} x_{ijk} \leq Q_k y_k.
+    \]
+
+    \item \textbf{Waktu mengikuti urutan rute.} Jika kendaraan $k$
+    bergerak dari $i$ ke $j$ ($x_{ijk}=1$), waktu kedatangan di $j$ adalah
+    \[
+        A_{jk} = T_{ik} + \sigma + \frac{g_{ik}}{p} + \tau d_{ij}.
+    \]
+    Durasi pelayanan, pengisian, dan perjalanan disesuaikan ke satuan waktu
+    yang sama; pengisian bernilai nol jika $i$ bukan stasiun.
+
+    \item \textbf{Pelayanan dimulai dalam jendela waktu.} Kendaraan yang
+    tiba lebih awal menunggu hingga pelayanan dapat dimulai:
+    \[
+        T_{ik} \geq A_{ik}, \qquad a_i \leq T_{ik} \leq b_i.
+    \]
+
+    \item \textbf{Batas waktu operasi dan baterai awal.} Kendaraan berangkat
+    pada pukul 08.00 dengan baterai penuh ($E_{0k}=B_k$) dan kembali ke depot
+    paling lambat pukul 14.00.
+
+    \item \textbf{Energi berkurang selama perjalanan.} Jika $x_{ijk}=1$,
+    sisa energi saat tiba di $j$ adalah
+    \[
+        E_{jk} = E_{ik} + g_{ik} - h_k d_{ij}.
+    \]
+
+    \item \textbf{Sisa baterai minimal.} Pada setiap titik yang dikunjungi,
+    sisa energi sekurang-kurangnya 20\% dari kapasitas baterai:
+    \[
+        E_{ik} \geq 0{,}2 B_k.
+    \]
+
+    \item \textbf{Pengisian tidak melampaui kapasitas baterai.} Energi saat
+    tiba di stasiun ditambah energi yang diisi tidak melebihi kapasitas:
+    \[
+        E_{sk} + g_{sk} \leq B_k.
+    \]
+\end{enumerate}
+
+\input{revisi_data/fitness_revisi}
+
+\input{sections/persiapan_data}
+
+\section{Pembahasan}
+
+\subsection{Menghitung Kapasitas Kendaraan}
+
+Total kapasitas armada diperoleh dengan menjumlahkan kapasitas muatan
+setiap kendaraan. Untuk lima kendaraan, perhitungannya adalah
+\begin{align*}
+    Q_{\text{total}} &= \sum_{k=1}^{5} Q_k \\
+    &= Q_1 + Q_2 + Q_3 + Q_4 + Q_5 \\
+    &= 30 + 25 + 20 + 15 + 10 \\
+    &= 100 \text{ unit}.
+\end{align*}
+Dengan demikian, apabila seluruh kendaraan digunakan, armada memiliki
+kapasitas muatan gabungan sebesar 100 unit.
+
+\subsection{Total Permintaan Pelanggan}
+
+Total permintaan diperoleh dengan menjumlahkan permintaan masing-masing
+dari 20 pelanggan pada dataset:
+\begin{align*}
+    Q_{\text{permintaan}} &= \sum_{i=1}^{20} q_i \\
+    &= (2+3+6+3+6) + (5+2+4+2+4) \\
+    &\quad + (6+6+4+7+3) + (5+4+2+7+4) \\
+    &= 20 + 17 + 26 + 22 \\
+    &= 85 \text{ unit}.
+\end{align*}
+
+Total kapasitas armada melebihi total permintaan sebesar
+\[
+    Q_{\text{total}} - Q_{\text{permintaan}}
+    = 100 - 85 = 15 \text{ unit}.
+\]
+Dengan demikian, permintaan setara dengan 85\% dari kapasitas gabungan
+armada. Perbandingan ini menunjukkan bahwa kapasitas total mencukupi,
+tetapi kelayakan rute tetap bergantung pada pembagian muatan setiap kendaraan
+serta batasan waktu dan energi.
+
+\subsection{Fungsi Jarak Manhattan}
+
+Jarak Manhattan menghitung jarak antara dua titik dengan menjumlahkan
+selisih absolut koordinat horizontal dan vertikalnya. Untuk titik
+$i=(x_i,y_i)$ dan $j=(x_j,y_j)$, rumusnya adalah
+\[
+    d_{ij} = |x_i-x_j| + |y_i-y_j|.
+\]
+
+Sebagai contoh, pelanggan 1 berada pada koordinat $(10,-7)$ dan pelanggan
+2 pada koordinat $(-3,-3)$. Jarak antara kedua pelanggan adalah
+\begin{align*}
+    d_{1,2} &= |10-(-3)| + |-7-(-3)| \\
+    &= |13| + |-4| \\
+    &= 13 + 4 \\
+    &= 17 \text{ km}.
+\end{align*}
+Dengan demikian, jarak Manhattan antara pelanggan 1 dan pelanggan 2
+adalah 17 km dalam ruang simulasi.
+
+Tabel~\ref{tab:matriks-jarak} menyajikan jarak antara seluruh titik.
+Notasi D menyatakan depot, C1--C20 menyatakan pelanggan, dan S1--S4
+menyatakan stasiun pengisian. Nilai diagonal adalah 0 karena jarak suatu
+titik terhadap dirinya sendiri adalah 0 km.
+
+\input{tabel/matriks_jarak}
+
+\subsection{Simulasi}
+Enam contoh berikut dihitung ulang dengan simulator revisi. Semua menggunakan V1 dan dataset yang sama; batas baterai minimum adalah 12 kWh. Angka dan status berikut menggantikan angka percobaan pada laporan lama.
+\input{tabel/pelanggan_simulasi}
+Rute pelanggan yang direncanakan adalah C1--C4--C6 tanpa stasiun pengisian.
+Rute aktual simulator adalah D--C1--terhenti.
+Perintah untuk menjalankan simulasi dari direktori proyek adalah:
+\begingroup\small
+\begin{verbatim}
+python -m src.evaluation --rute C1 C4 C6 --kendaraan V1 --tanpa-stasiun
+\end{verbatim}
+\endgroup
+Vehicle V1 memiliki kapasitas 30 unit, baterai awal 60 kWh, konsumsi 1,2 kWh/km, dan batas baterai minimal 12 kWh.
+
+\begin{table}[H]
+\centering
+\caption{Jadwal simulasi simulasi pertama pada aturan baterai revisi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Tujuan & Jarak & Tiba & Mulai & Tunggu & Terlambat & Isi & Baterai \\
+\midrule
+C1 & 17,0 & 08.34 & 09.34 & 60,0 & 0,0 & -- & 39,6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.7\textheight,keepaspectratio,trim=0 155bp 0 0,clip]{\detokenize{../figures/Evaluasi 1/simulasi 1/1b.png}}
+\caption{Ilustrasi rute yang direncanakan; simulasi aktual terhenti setelah C1}
+\end{figure}
+Jarak dan baterai pada baris stasiun merupakan hasil setelah perjalanan ke stasiun; nilai baterai pada baris stasiun adalah nilai setelah pengisian. Kolom tunggu pada stasiun menunjukkan durasi pengisian dalam menit. Waktu ditampilkan dengan pembulatan ke menit terdekat; perhitungan memakai pecahan menit.
+Total jarak 17,0 km, muatan 10 unit, pengisian 0,0 kWh, dan sisa baterai 39,6 kWh. Baterai terendah yang dicatat adalah 39,6 kWh; batasnya 12,0 kWh. Total keterlambatan pelanggan 0,0 menit; keterlambatan depot 0,0 menit. Status rute menurut program adalah tidak feasible.
+Alasan perjalanan berhenti: Tidak ada stasiun yang dapat dijangkau untuk menuju tujuan.
+\begin{table}[H]
+\centering
+\caption{Status aturan simulasi pertama}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+Pemeriksaan & Hasil & Penjelasan \\
+\midrule
+Kapasitas & Ya & 10 dari 30 unit \\
+Baterai rute & Tidak & Kecukupan perjalanan menurut simulator \\
+Batas minimum & Ya & Terendah 39,6; batas 12,0 kWh \\
+Jendela waktu & Ya & Pelanggan yang sempat dilayani \\
+Depot & Tidak & Kembali sesuai batas waktu \\
+Pelanggan lengkap & Tidak & 1 dari 3 pelanggan \\
+Pelanggan unik & Ya & Tidak ada pelayanan berulang \\
+Feasible & Tidak & Penilaian keseluruhan program \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Untuk rute yang terhenti, pemeriksaan jendela waktu hanya mencakup pelanggan yang telah dicapai; status tersebut tidak menjamin pelanggan yang belum dicapai dapat dilayani tepat waktu.
+
+\subsubsection{Perhitungan Manual Rute Kendaraan V1}
+Jarak setiap ruas dihitung dengan $d_{ij}=|x_i-x_j|+|y_i-y_j|$, waktu tempuh dengan $t_{ij}=2d_{ij}$ menit, dan energi perjalanan dengan $e_{ij}=1{,}2d_{ij}$ kWh untuk V1. Batas baterai minimum V1 adalah $0{,}2(60)=12$ kWh.
+Muatan rute direncanakan dihitung dengan $M=\sum_i q_i$: $2+3+5=10\leq30$ unit. Jumlah ini mencakup pelanggan yang direncanakan, termasuk yang belum tercapai jika simulasi terhenti.
+\begin{table}[H]
+\centering
+\caption{Perhitungan setiap ruas perhitungan manual rute kendaraan v1}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Tujuan & Jarak km & Tempuh mnt & Energi kWh & Isi kWh & Baterai kWh \\
+\midrule
+C1 & 17,0 & 34,0 & 20,4 & 0,0 & 39,6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pada setiap ruas, baterai setelah perjalanan adalah baterai sebelumnya dikurangi energi perjalanan; pada baris stasiun nilai tabel adalah baterai setelah ditambah energi pengisian. Waktu mulai layanan $T_i=\max(A_i,a_i)$, waktu tunggu $W_i=\max(0,a_i-A_i)$, dan keterlambatan $L_i=\max(0,T_i-b_i)$.
+Dengan total jarak 17,0 km, energi perjalanan adalah 17,0$\times$1,2 = 20,4 kWh. Dari baterai awal 60 kWh dan pengisian 0,0 kWh, sisa baterai adalah $60+0,0-20,4=39,6$ kWh.
+Biaya operasional Rp550.400 dan total penalti Rp2.100.000; nilai objektifnya $F=550.400+2.100.000=\text{Rp}2.650.400$.
+
+
+Muatan awal merupakan jumlah permintaan pelanggan pada rute yang
+\emph{direncanakan}:
+\[
+    M_0=q_{C_1}+q_{C_4}+q_{C_6}=2+3+5=10\ \text{unit} \leq 30\ \text{unit}.
+\]
+Setelah mengirim 2 unit ke C1, sisa barang yang dibawa adalah 8 unit.
+
+Jarak Manhattan, waktu tempuh, dan energi perjalanan dihitung dengan
+\[
+    d_{ij}=|x_i-x_j|+|y_i-y_j|, \qquad
+    t_{ij}=2d_{ij}, \qquad e_{ij}=1{,}2d_{ij}.
+\]
+Untuk perjalanan dari depot $(0,0)$ ke C1 $(10,-7)$:
+\begin{align*}
+    d_{D,C_1} &= |0-10|+|0-(-7)|=17\ \text{km}, \\
+    t_{D,C_1} &= 2(17)=34\ \text{menit}, \\
+    E_{C_1} &= 60-1{,}2(17)=39{,}6\ \text{kWh}.
+\end{align*}
+Kendaraan tiba pukul 08.34 dan menunggu 60 menit sampai layanan dimulai
+pukul 09.34. Pelayanan selama 10 menit selesai pukul 09.44.
+
+Sebelum menuju C4, program memeriksa energi untuk mencapai C4 dan kemudian
+keluar ke depot. Dengan C4 berada di $(-10,-8)$, perhitungannya adalah
+\begin{align*}
+    d_{C_1,C_4} &= |10-(-10)|+|-7-(-8)|=21\ \text{km}, \\
+    d_{C_4,D} &= |-10-0|+|-8-0|=18\ \text{km}, \\
+    e_{C_1,C_4}+e_{C_4,D} &= 1{,}2(21+18)=46{,}8\ \text{kWh}.
+\end{align*}
+Kebutuhan tersebut lebih besar daripada sisa baterai sebesar 39,6 kWh.
+Karena stasiun dinonaktifkan, program tidak menemukan stasiun yang dapat
+digunakan dan menghentikan simulasi di C1. Jarak yang sebenarnya ditempuh
+adalah 17 km; C4, C6, dan perjalanan kembali ke depot belum disimulasikan.
+
+Dalam aturan revisi, pemeriksaan juga mempertahankan cadangan 12 kWh. Untuk contoh ini kebutuhan perjalanan dan cadangan adalah $46{,}8+12=58{,}8$ kWh, lebih besar daripada 39,6 kWh yang tersedia.
+\subsection{Simulasi Kedua}
+Rute pelanggan yang direncanakan adalah C6--C4--C1 tanpa stasiun pengisian.
+Rute aktual simulator adalah D--C6--terhenti.
+Perintah untuk menjalankan simulasi dari direktori proyek adalah:
+\begingroup\small
+\begin{verbatim}
+python -m src.evaluation --rute C6 C4 C1 --kendaraan V1 --tanpa-stasiun
+\end{verbatim}
+\endgroup
+Vehicle V1 memiliki kapasitas 30 unit, baterai awal 60 kWh, konsumsi 1,2 kWh/km, dan batas baterai minimal 12 kWh.
+
+\begin{table}[H]
+\centering
+\caption{Jadwal simulasi simulasi kedua pada aturan baterai revisi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Tujuan & Jarak & Tiba & Mulai & Tunggu & Terlambat & Isi & Baterai \\
+\midrule
+C6 & 17,0 & 08.34 & 08.34 & 0,0 & 0,0 & -- & 39,6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Jarak dan baterai pada baris stasiun merupakan hasil setelah perjalanan ke stasiun; nilai baterai pada baris stasiun adalah nilai setelah pengisian. Kolom tunggu pada stasiun menunjukkan durasi pengisian dalam menit. Waktu ditampilkan dengan pembulatan ke menit terdekat; perhitungan memakai pecahan menit.
+Total jarak 17,0 km, muatan 10 unit, pengisian 0,0 kWh, dan sisa baterai 39,6 kWh. Baterai terendah yang dicatat adalah 39,6 kWh; batasnya 12,0 kWh. Total keterlambatan pelanggan 0,0 menit; keterlambatan depot 0,0 menit. Status rute menurut program adalah tidak feasible.
+Alasan perjalanan berhenti: Tidak ada stasiun yang dapat dijangkau untuk menuju tujuan.
+\begin{table}[H]
+\centering
+\caption{Status aturan simulasi kedua}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+Pemeriksaan & Hasil & Penjelasan \\
+\midrule
+Kapasitas & Ya & 10 dari 30 unit \\
+Baterai rute & Tidak & Kecukupan perjalanan menurut simulator \\
+Batas minimum & Ya & Terendah 39,6; batas 12,0 kWh \\
+Jendela waktu & Ya & Pelanggan yang sempat dilayani \\
+Depot & Tidak & Kembali sesuai batas waktu \\
+Pelanggan lengkap & Tidak & 1 dari 3 pelanggan \\
+Pelanggan unik & Ya & Tidak ada pelayanan berulang \\
+Feasible & Tidak & Penilaian keseluruhan program \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Untuk rute yang terhenti, pemeriksaan jendela waktu hanya mencakup pelanggan yang telah dicapai; status tersebut tidak menjamin pelanggan yang belum dicapai dapat dilayani tepat waktu.
+
+\subsubsection{Perhitungan Manual Simulasi Kedua}
+Jarak setiap ruas dihitung dengan $d_{ij}=|x_i-x_j|+|y_i-y_j|$, waktu tempuh dengan $t_{ij}=2d_{ij}$ menit, dan energi perjalanan dengan $e_{ij}=1{,}2d_{ij}$ kWh untuk V1. Batas baterai minimum V1 adalah $0{,}2(60)=12$ kWh.
+Muatan rute direncanakan dihitung dengan $M=\sum_i q_i$: $5+3+2=10\leq30$ unit. Jumlah ini mencakup pelanggan yang direncanakan, termasuk yang belum tercapai jika simulasi terhenti.
+\begin{table}[H]
+\centering
+\caption{Perhitungan setiap ruas perhitungan manual simulasi kedua}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Tujuan & Jarak km & Tempuh mnt & Energi kWh & Isi kWh & Baterai kWh \\
+\midrule
+C6 & 17,0 & 34,0 & 20,4 & 0,0 & 39,6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pada setiap ruas, baterai setelah perjalanan adalah baterai sebelumnya dikurangi energi perjalanan; pada baris stasiun nilai tabel adalah baterai setelah ditambah energi pengisian. Waktu mulai layanan $T_i=\max(A_i,a_i)$, waktu tunggu $W_i=\max(0,a_i-A_i)$, dan keterlambatan $L_i=\max(0,T_i-b_i)$.
+Dengan total jarak 17,0 km, energi perjalanan adalah 17,0$\times$1,2 = 20,4 kWh. Dari baterai awal 60 kWh dan pengisian 0,0 kWh, sisa baterai adalah $60+0,0-20,4=39,6$ kWh.
+Biaya operasional Rp550.400 dan total penalti Rp2.100.000; nilai objektifnya $F=550.400+2.100.000=\text{Rp}2.650.400$.
+
+
+Dengan asumsi rute melalui C6, C4, dan C1, muatan awal adalah
+$5+3+2=10$ unit, tidak melebihi kapasitas V1 sebesar 30 unit. Setelah C6
+dilayani, sisa barang yang dibawa adalah $10-5=5$ unit.
+
+Jarak depot $(0,0)$ ke C6 $(10,7)$ serta waktu dan energi perjalanannya
+adalah
+\begin{align*}
+    d_{D,C_6} &= |0-10|+|0-7|=17\ \text{km}, \\
+    t_{D,C_6} &= 17(2)=34\ \text{menit}, \\
+    E_{C_6} &= 60-17(1{,}2)=39{,}6\ \text{kWh}.
+\end{align*}
+Kendaraan tiba dan mulai melayani pukul 08.34, dalam jendela waktu C6
+pukul 08.28--09.56. Pelayanan selama 10 menit selesai pukul 08.44.
+
+Jika tujuan berikutnya adalah C4 $(-10,-8)$, program memeriksa energi untuk
+mencapai C4 dan kemudian menuju depot:
+\begin{align*}
+    d_{C_6,C_4} &= |10-(-10)|+|7-(-8)|=35\ \text{km}, \\
+    d_{C_4,D} &= |-10-0|+|-8-0|=18\ \text{km}, \\
+    e_{C_6,C_4}+e_{C_4,D} &= (35+18)(1{,}2)=63{,}6\ \text{kWh}.
+\end{align*}
+Kebutuhan 63,6 kWh melebihi sisa baterai 39,6 kWh. Karena stasiun
+dinonaktifkan, simulasi berhenti di C6. Status jendela waktu aman pada
+keluaran program hanya berlaku untuk pelanggan yang sudah dilayani.
+
+
+Dengan cadangan wajib 12 kWh, kebutuhan energi dan cadangan adalah $63{,}6+12=75{,}6$ kWh, sehingga rute tetap tidak dapat dilanjutkan.
+\subsection{Simulasi Ketiga}
+Rute pelanggan yang direncanakan adalah C16--C7--C1 tanpa stasiun pengisian.
+Rute aktual simulator adalah D--C16--C7--C1--D.
+Perintah untuk menjalankan simulasi dari direktori proyek adalah:
+\begingroup\small
+\begin{verbatim}
+python -m src.evaluation --rute C16 C7 C1 --kendaraan V1 --tanpa-stasiun
+\end{verbatim}
+\endgroup
+Vehicle V1 memiliki kapasitas 30 unit, baterai awal 60 kWh, konsumsi 1,2 kWh/km, dan batas baterai minimal 12 kWh.
+
+\begin{table}[H]
+\centering
+\caption{Jadwal simulasi simulasi ketiga pada aturan baterai revisi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Tujuan & Jarak & Tiba & Mulai & Tunggu & Terlambat & Isi & Baterai \\
+\midrule
+C16 & 4,0 & 08.08 & 09.21 & 73,0 & 0,0 & -- & 55,2 \\
+C7 & 6,0 & 09.43 & 09.43 & 0,0 & 0,0 & -- & 48,0 \\
+C1 & 7,0 & 10.07 & 10.07 & 0,0 & 0,0 & -- & 39,6 \\
+Depot & 17,0 & 10.51 & -- & -- & -- & -- & 19,2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Jarak dan baterai pada baris stasiun merupakan hasil setelah perjalanan ke stasiun; nilai baterai pada baris stasiun adalah nilai setelah pengisian. Kolom tunggu pada stasiun menunjukkan durasi pengisian dalam menit. Waktu ditampilkan dengan pembulatan ke menit terdekat; perhitungan memakai pecahan menit.
+Total jarak 34,0 km, muatan 9 unit, pengisian 0,0 kWh, dan sisa baterai 19,2 kWh. Baterai terendah yang dicatat adalah 19,2 kWh; batasnya 12,0 kWh. Total keterlambatan pelanggan 0,0 menit; keterlambatan depot 0,0 menit. Status rute menurut program adalah feasible.
+\begin{table}[H]
+\centering
+\caption{Status aturan simulasi ketiga}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+Pemeriksaan & Hasil & Penjelasan \\
+\midrule
+Kapasitas & Ya & 9 dari 30 unit \\
+Baterai rute & Ya & Kecukupan perjalanan menurut simulator \\
+Batas minimum & Ya & Terendah 19,2; batas 12,0 kWh \\
+Jendela waktu & Ya & Pelanggan yang sempat dilayani \\
+Depot & Ya & Kembali sesuai batas waktu \\
+Pelanggan lengkap & Ya & 3 dari 3 pelanggan \\
+Pelanggan unik & Ya & Tidak ada pelayanan berulang \\
+Feasible & Ya & Penilaian keseluruhan program \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Untuk rute yang terhenti, pemeriksaan jendela waktu hanya mencakup pelanggan yang telah dicapai; status tersebut tidak menjamin pelanggan yang belum dicapai dapat dilayani tepat waktu.
+
+\subsection{Simulasi Keempat dengan Stasiun Pengisian}
+Rute pelanggan yang direncanakan adalah C1--C4--C6 dengan stasiun pengisian tersedia.
+Rute aktual simulator adalah D--C1--S4--C4--S2--C6--S1--D.
+Perintah untuk menjalankan simulasi dari direktori proyek adalah:
+\begingroup\small
+\begin{verbatim}
+python -m src.evaluation --rute C1 C4 C6 --kendaraan V1
+\end{verbatim}
+\endgroup
+Vehicle V1 memiliki kapasitas 30 unit, baterai awal 60 kWh, konsumsi 1,2 kWh/km, dan batas baterai minimal 12 kWh.
+
+\begin{table}[H]
+\centering
+\caption{Jadwal simulasi simulasi keempat dengan stasiun pengisian pada aturan baterai revisi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Tujuan & Jarak & Tiba & Mulai & Tunggu & Terlambat & Isi & Baterai \\
+\midrule
+C1 & 17,0 & 08.34 & 09.34 & 60,0 & 0,0 & -- & 39,6 \\
+S4 & 7,0 & 09.58 & -- & 36,4 & -- & 18,2 & 49,4 \\
+C4 & 16,0 & 11.06 & 11.06 & 0,0 & 65,4 & -- & 30,2 \\
+S2 & 11,0 & 11.38 & -- & 79,2 & -- & 39,6 & 56,6 \\
+C6 & 24,0 & 13.46 & 13.46 & 0,0 & 229,6 & -- & 27,8 \\
+S1 & 9,0 & 14.14 & -- & 19,2 & -- & 9,6 & 26,6 \\
+Depot & 8,0 & 14.49 & -- & -- & -- & -- & 17,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Jarak dan baterai pada baris stasiun merupakan hasil setelah perjalanan ke stasiun; nilai baterai pada baris stasiun adalah nilai setelah pengisian. Kolom tunggu pada stasiun menunjukkan durasi pengisian dalam menit. Waktu ditampilkan dengan pembulatan ke menit terdekat; perhitungan memakai pecahan menit.
+Total jarak 92,0 km, muatan 10 unit, pengisian 67,4 kWh, dan sisa baterai 17,0 kWh. Baterai terendah yang dicatat adalah 17,0 kWh; batasnya 12,0 kWh. Total keterlambatan pelanggan 295,0 menit; keterlambatan depot 48,8 menit. Status rute menurut program adalah tidak feasible.
+\begin{table}[H]
+\centering
+\caption{Status aturan simulasi keempat dengan stasiun pengisian}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+Pemeriksaan & Hasil & Penjelasan \\
+\midrule
+Kapasitas & Ya & 10 dari 30 unit \\
+Baterai rute & Ya & Kecukupan perjalanan menurut simulator \\
+Batas minimum & Ya & Terendah 17,0; batas 12,0 kWh \\
+Jendela waktu & Tidak & Pelanggan yang sempat dilayani \\
+Depot & Tidak & Kembali sesuai batas waktu \\
+Pelanggan lengkap & Ya & 3 dari 3 pelanggan \\
+Pelanggan unik & Ya & Tidak ada pelayanan berulang \\
+Feasible & Tidak & Penilaian keseluruhan program \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Untuk rute yang terhenti, pemeriksaan jendela waktu hanya mencakup pelanggan yang telah dicapai; status tersebut tidak menjamin pelanggan yang belum dicapai dapat dilayani tepat waktu.
+
+\subsubsection{Perhitungan Manual Simulasi Keempat}
+Jarak setiap ruas dihitung dengan $d_{ij}=|x_i-x_j|+|y_i-y_j|$, waktu tempuh dengan $t_{ij}=2d_{ij}$ menit, dan energi perjalanan dengan $e_{ij}=1{,}2d_{ij}$ kWh untuk V1. Batas baterai minimum V1 adalah $0{,}2(60)=12$ kWh.
+Muatan rute direncanakan dihitung dengan $M=\sum_i q_i$: $2+3+5=10\leq30$ unit. Jumlah ini mencakup pelanggan yang direncanakan, termasuk yang belum tercapai jika simulasi terhenti.
+\begin{table}[H]
+\centering
+\caption{Perhitungan setiap ruas perhitungan manual simulasi keempat}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Tujuan & Jarak km & Tempuh mnt & Energi kWh & Isi kWh & Baterai kWh \\
+\midrule
+C1 & 17,0 & 34,0 & 20,4 & 0,0 & 39,6 \\
+S4 & 7,0 & 14,0 & 8,4 & 18,2 & 49,4 \\
+C4 & 16,0 & 32,0 & 19,2 & 0,0 & 30,2 \\
+S2 & 11,0 & 22,0 & 13,2 & 39,6 & 56,6 \\
+C6 & 24,0 & 48,0 & 28,8 & 0,0 & 27,8 \\
+S1 & 9,0 & 18,0 & 10,8 & 9,6 & 26,6 \\
+Depot & 8,0 & 16,0 & 9,6 & 0,0 & 17,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pada setiap ruas, baterai setelah perjalanan adalah baterai sebelumnya dikurangi energi perjalanan; pada baris stasiun nilai tabel adalah baterai setelah ditambah energi pengisian. Waktu mulai layanan $T_i=\max(A_i,a_i)$, waktu tunggu $W_i=\max(0,a_i-A_i)$, dan keterlambatan $L_i=\max(0,T_i-b_i)$.
+Dengan total jarak 92,0 km, energi perjalanan adalah 92,0$\times$1,2 = 110,4 kWh. Dari baterai awal 60 kWh dan pengisian 67,4 kWh, sisa baterai adalah $60+67,4-110,4=17,0$ kWh.
+Biaya operasional Rp1.390.400 dan total penalti Rp34.380; nilai objektifnya $F=1.390.400+34.380=\text{Rp}1.424.780$.
+
+\subsection{Simulasi Kelima dengan Stasiun Pengisian}
+Rute pelanggan yang direncanakan adalah C6--C4--C1 dengan stasiun pengisian tersedia.
+Rute aktual simulator adalah D--C6--S1--C4--S2--C1--S4--D.
+Perintah untuk menjalankan simulasi dari direktori proyek adalah:
+\begingroup\small
+\begin{verbatim}
+python -m src.evaluation --rute C6 C4 C1 --kendaraan V1
+\end{verbatim}
+\endgroup
+Vehicle V1 memiliki kapasitas 30 unit, baterai awal 60 kWh, konsumsi 1,2 kWh/km, dan batas baterai minimal 12 kWh.
+
+\begin{table}[H]
+\centering
+\caption{Jadwal simulasi simulasi kelima dengan stasiun pengisian pada aturan baterai revisi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Tujuan & Jarak & Tiba & Mulai & Tunggu & Terlambat & Isi & Baterai \\
+\midrule
+C6 & 17,0 & 08.34 & 08.34 & 0,0 & 0,0 & -- & 39,6 \\
+S1 & 9,0 & 09.02 & -- & 62,4 & -- & 31,2 & 60,0 \\
+C4 & 26,0 & 10.56 & 10.56 & 0,0 & 55,4 & -- & 28,8 \\
+S2 & 11,0 & 11.28 & -- & 62,8 & -- & 31,4 & 47,0 \\
+C1 & 18,0 & 13.07 & 13.07 & 0,0 & 136,2 & -- & 25,4 \\
+S4 & 7,0 & 13.31 & -- & 24,0 & -- & 12,0 & 29,0 \\
+Depot & 10,0 & 14.15 & -- & -- & -- & -- & 17,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Jarak dan baterai pada baris stasiun merupakan hasil setelah perjalanan ke stasiun; nilai baterai pada baris stasiun adalah nilai setelah pengisian. Kolom tunggu pada stasiun menunjukkan durasi pengisian dalam menit. Waktu ditampilkan dengan pembulatan ke menit terdekat; perhitungan memakai pecahan menit.
+Total jarak 98,0 km, muatan 10 unit, pengisian 74,6 kWh, dan sisa baterai 17,0 kWh. Baterai terendah yang dicatat adalah 15,6 kWh; batasnya 12,0 kWh. Total keterlambatan pelanggan 191,6 menit; keterlambatan depot 15,2 menit. Status rute menurut program adalah tidak feasible.
+\begin{table}[H]
+\centering
+\caption{Status aturan simulasi kelima dengan stasiun pengisian}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+Pemeriksaan & Hasil & Penjelasan \\
+\midrule
+Kapasitas & Ya & 10 dari 30 unit \\
+Baterai rute & Ya & Kecukupan perjalanan menurut simulator \\
+Batas minimum & Ya & Terendah 15,6; batas 12,0 kWh \\
+Jendela waktu & Tidak & Pelanggan yang sempat dilayani \\
+Depot & Tidak & Kembali sesuai batas waktu \\
+Pelanggan lengkap & Ya & 3 dari 3 pelanggan \\
+Pelanggan unik & Ya & Tidak ada pelayanan berulang \\
+Feasible & Tidak & Penilaian keseluruhan program \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Untuk rute yang terhenti, pemeriksaan jendela waktu hanya mencakup pelanggan yang telah dicapai; status tersebut tidak menjamin pelanggan yang belum dicapai dapat dilayani tepat waktu.
+
+\subsubsection{Perhitungan Manual Simulasi Kelima}
+Jarak setiap ruas dihitung dengan $d_{ij}=|x_i-x_j|+|y_i-y_j|$, waktu tempuh dengan $t_{ij}=2d_{ij}$ menit, dan energi perjalanan dengan $e_{ij}=1{,}2d_{ij}$ kWh untuk V1. Batas baterai minimum V1 adalah $0{,}2(60)=12$ kWh.
+Muatan rute direncanakan dihitung dengan $M=\sum_i q_i$: $5+3+2=10\leq30$ unit. Jumlah ini mencakup pelanggan yang direncanakan, termasuk yang belum tercapai jika simulasi terhenti.
+\begin{table}[H]
+\centering
+\caption{Perhitungan setiap ruas perhitungan manual simulasi kelima}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Tujuan & Jarak km & Tempuh mnt & Energi kWh & Isi kWh & Baterai kWh \\
+\midrule
+C6 & 17,0 & 34,0 & 20,4 & 0,0 & 39,6 \\
+S1 & 9,0 & 18,0 & 10,8 & 31,2 & 60,0 \\
+C4 & 26,0 & 52,0 & 31,2 & 0,0 & 28,8 \\
+S2 & 11,0 & 22,0 & 13,2 & 31,4 & 47,0 \\
+C1 & 18,0 & 36,0 & 21,6 & 0,0 & 25,4 \\
+S4 & 7,0 & 14,0 & 8,4 & 12,0 & 29,0 \\
+Depot & 10,0 & 20,0 & 12,0 & 0,0 & 17,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pada setiap ruas, baterai setelah perjalanan adalah baterai sebelumnya dikurangi energi perjalanan; pada baris stasiun nilai tabel adalah baterai setelah ditambah energi pengisian. Waktu mulai layanan $T_i=\max(A_i,a_i)$, waktu tunggu $W_i=\max(0,a_i-A_i)$, dan keterlambatan $L_i=\max(0,T_i-b_i)$.
+Dengan total jarak 98,0 km, energi perjalanan adalah 98,0$\times$1,2 = 117,6 kWh. Dari baterai awal 60 kWh dan pengisian 74,6 kWh, sisa baterai adalah $60+74,6-117,6=17,0$ kWh.
+Biaya operasional Rp1.457.600 dan total penalti Rp20.680; nilai objektifnya $F=1.457.600+20.680=\text{Rp}1.478.280$.
+
+\subsection{Simulasi Keenam dengan Stasiun Pengisian}
+Rute pelanggan yang direncanakan adalah C16--C7--C1 dengan stasiun pengisian tersedia.
+Rute aktual simulator adalah D--C16--C7--C1--D.
+Perintah untuk menjalankan simulasi dari direktori proyek adalah:
+\begingroup\small
+\begin{verbatim}
+python -m src.evaluation --rute C16 C7 C1 --kendaraan V1
+\end{verbatim}
+\endgroup
+Vehicle V1 memiliki kapasitas 30 unit, baterai awal 60 kWh, konsumsi 1,2 kWh/km, dan batas baterai minimal 12 kWh.
+
+\begin{table}[H]
+\centering
+\caption{Jadwal simulasi simulasi keenam dengan stasiun pengisian pada aturan baterai revisi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Tujuan & Jarak & Tiba & Mulai & Tunggu & Terlambat & Isi & Baterai \\
+\midrule
+C16 & 4,0 & 08.08 & 09.21 & 73,0 & 0,0 & -- & 55,2 \\
+C7 & 6,0 & 09.43 & 09.43 & 0,0 & 0,0 & -- & 48,0 \\
+C1 & 7,0 & 10.07 & 10.07 & 0,0 & 0,0 & -- & 39,6 \\
+Depot & 17,0 & 10.51 & -- & -- & -- & -- & 19,2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Jarak dan baterai pada baris stasiun merupakan hasil setelah perjalanan ke stasiun; nilai baterai pada baris stasiun adalah nilai setelah pengisian. Kolom tunggu pada stasiun menunjukkan durasi pengisian dalam menit. Waktu ditampilkan dengan pembulatan ke menit terdekat; perhitungan memakai pecahan menit.
+Total jarak 34,0 km, muatan 9 unit, pengisian 0,0 kWh, dan sisa baterai 19,2 kWh. Baterai terendah yang dicatat adalah 19,2 kWh; batasnya 12,0 kWh. Total keterlambatan pelanggan 0,0 menit; keterlambatan depot 0,0 menit. Status rute menurut program adalah feasible.
+\begin{table}[H]
+\centering
+\caption{Status aturan simulasi keenam dengan stasiun pengisian}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+Pemeriksaan & Hasil & Penjelasan \\
+\midrule
+Kapasitas & Ya & 9 dari 30 unit \\
+Baterai rute & Ya & Kecukupan perjalanan menurut simulator \\
+Batas minimum & Ya & Terendah 19,2; batas 12,0 kWh \\
+Jendela waktu & Ya & Pelanggan yang sempat dilayani \\
+Depot & Ya & Kembali sesuai batas waktu \\
+Pelanggan lengkap & Ya & 3 dari 3 pelanggan \\
+Pelanggan unik & Ya & Tidak ada pelayanan berulang \\
+Feasible & Ya & Penilaian keseluruhan program \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Untuk rute yang terhenti, pemeriksaan jendela waktu hanya mencakup pelanggan yang telah dicapai; status tersebut tidak menjamin pelanggan yang belum dicapai dapat dilayani tepat waktu.
+
+\subsection{Kesimpulan Simulasi}
+Batas minimum baterai memengaruhi pemilihan stasiun, waktu, dan kelayakan rute. Hasil tanpa stasiun dapat terhenti ketika energi tidak cukup untuk melanjutkan sekaligus mempertahankan cadangan. Dengan stasiun tersedia, tambahan perjalanan dan pengisian tetap dapat menyebabkan keterlambatan.
+\begin{table}[H]
+\centering
+\caption{Perbandingan enam simulasi setelah revisi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{crrcrrc}
+\toprule
+Simulasi & Jarak km & Stasiun & Akhir & Terlambat mnt & Min. kWh & Feasible \\
+\midrule
+1 & 17,0 & 0 & 09.44 & 0,0 & 39,6 & Tidak \\
+2 & 17,0 & 0 & 08.44 & 0,0 & 39,6 & Tidak \\
+3 & 34,0 & 0 & 10.51 & 0,0 & 19,2 & Ya \\
+4 & 92,0 & 3 & 14.49 & 295,0 & 17,0 & Tidak \\
+5 & 98,0 & 3 & 14.15 & 191,6 & 15,6 & Tidak \\
+6 & 34,0 & 0 & 10.51 & 0,0 & 19,2 & Ya \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Simulasi pertama dan kedua berhenti sebelum seluruh pelanggan dilayani. Simulasi ketiga dan keenam dapat menyelesaikan rute C16--C7--C1 tanpa pengisian. Simulasi keempat, C1--C4--C6, mengunjungi tiga stasiun agar memenuhi batas baterai, tetapi tetap tidak feasible akibat keterlambatan. Simulasi kelima juga mengalami keterlambatan. Dengan demikian, baterai yang aman saja belum menjamin semua aturan terpenuhi.
+\subsection{Evaluasi Kromosom Manual}
+Urutan pelanggan yang dievaluasi adalah \[\begin{aligned}&[16,7,1,4,6,2,3,5,8,9,\\&10,11,12,13,14,15,17,18,19,20].\end{aligned}\] Kromosom memuat seluruh pelanggan satu kali; alokasi kendaraan ditentukan decoder dan dapat diperbaiki oleh \textit{insertion repair}.
+Perintah untuk mengevaluasi kromosom dari direktori proyek adalah:
+\begin{verbatim}
+python -m src.solution --kromosom 16 7 1 4 6 2 3 5 8 9 `
+    10 11 12 13 14 15 17 18 19 20
+\end{verbatim}
+\subsubsection{Pembentukan Rute dan Perbaikan}
+Decoder mencoba menambahkan setiap pelanggan di akhir rute kendaraan. Kandidat yang melanggar kapasitas atau tidak feasible menurut simulator ditolak. Dari kandidat yang tersisa, decoder memilih tambahan biaya terkecil, $\Delta C=C_{\text{baru}}-C_{\text{lama}}$.
+
+\begin{table}[H]
+\centering
+\caption{Perbandingan kendaraan untuk gen pertama C16}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrl}
+\toprule
+Kendaraan & Tambahan biaya C16 (Rp) & Status \\
+\midrule
+V1 & 449.600 & layak \\
+V2 & 411.800 & layak \\
+V3 & 374.000 & layak \\
+V4 & 336.200 & layak \\
+V5 & 298.400 & layak \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Decoder memilih V5 untuk C16. Rute depot--C16--depot sejauh 8 km; untuk V5, energi $8(0{,}8)=6{,}4$ kWh dan biayanya $8(7.000)+6{,}4(3.500)+70.000+150.000=\text{Rp}298.400$. Nilai ini dibandingkan dengan biaya kandidat layak lainnya pada tabel.
+\paragraph{Perhitungan manual biaya V5 untuk C16.}
+Depot berada pada koordinat $(0,0)$ dan C16 pada $(2,-2)$. Dengan rumus
+jarak Manhattan $d_{ij}=|x_i-x_j|+|y_i-y_j|$, diperoleh
+\begin{align*}
+    d_{D,C_{16}} &= |0-2|+|0-(-2)|=4\ \text{km},\\
+    D_5 &= d_{D,C_{16}}+d_{C_{16},D}=4+4=8\ \text{km}.
+\end{align*}
+V5 mengonsumsi 0,8 kWh/km, sehingga energi perjalanan adalah
+\[
+    E_5=D_5h_5=8(0{,}8)=6{,}4\ \text{kWh}.
+\]
+Program menghitung biaya rute dengan menjumlahkan biaya jarak, energi,
+kendaraan, dan sopir. Tarif jarak adalah Rp7.000/km, tarif energi
+Rp3.500/kWh, biaya tetap V5 Rp70.000, dan biaya sopir Rp150.000:
+\begin{align*}
+    C_{\text{jarak}} &= 8\times\text{Rp}7.000=\text{Rp}56.000,\\
+    C_{\text{energi}} &= 6{,}4\times\text{Rp}3.500=\text{Rp}22.400,\\
+    C_{\text{rute baru}} &= C_{\text{jarak}}+C_{\text{energi}}
+        +C_{\text{kendaraan}}+C_{\text{sopir}}\\
+    &= 56.000+22.400+70.000+150.000\\
+    &= \text{Rp}298.400.
+\end{align*}
+Karena V5 belum memiliki rute, biaya rute lamanya adalah Rp0. Maka
+\[
+    \text{Tambahan biaya V5}=\text{Rp}298.400-\text{Rp}0
+    =\text{Rp}298.400.
+\]
+Permintaan C16 adalah 5 unit dan kapasitas V5 adalah 10 unit, sehingga
+$5\leq10$.
+
+\paragraph{Mengapa V5 dipilih?}
+Pada langkah pertama, semua kendaraan belum memiliki rute dan semuanya
+mampu membawa permintaan C16 sebesar 5 unit. Decoder membandingkan biaya
+rute $D\rightarrow C_{16}\rightarrow D$ untuk setiap kendaraan. Jarak
+pergi-pulangnya sama, yaitu 8 km, tetapi konsumsi energi dan biaya tetap
+masing-masing kendaraan berbeda. Rumus yang digunakan adalah
+\[
+    \Delta C_k=C_{k,\text{baru}}-C_{k,\text{lama}},\qquad
+    C_{k,\text{baru}}=7.000D_k+3.500(D_kh_k)+f_k+150.000.
+\]
+Karena semua kendaraan belum digunakan, $C_{k,\text{lama}}=0$. Dengan
+$D_k=8$ km, perhitungan biaya setiap kandidat adalah
+\begin{align*}
+    \Delta C_1 &= 7.000(8)+3.500(8\times1{,}2)+210.000+150.000\\
+               &= 56.000+33.600+210.000+150.000
+               =\text{Rp}449.600,\\
+    \Delta C_2 &= 7.000(8)+3.500(8\times1{,}1)+175.000+150.000\\
+               &= 56.000+30.800+175.000+150.000
+               =\text{Rp}411.800,\\
+    \Delta C_3 &= 7.000(8)+3.500(8\times1{,}0)+140.000+150.000\\
+               &= 56.000+28.000+140.000+150.000
+               =\text{Rp}374.000,\\
+    \Delta C_4 &= 7.000(8)+3.500(8\times0{,}9)+105.000+150.000\\
+               &= 56.000+25.200+105.000+150.000
+               =\text{Rp}336.200,\\
+    \Delta C_5 &= 7.000(8)+3.500(8\times0{,}8)+70.000+150.000\\
+               &= 56.000+22.400+70.000+150.000
+               =\text{Rp}298.400.
+\end{align*}
+Kelima rute percobaan dinyatakan layak oleh simulator. Karena decoder
+memilih tambahan biaya terkecil, keputusan untuk C16 adalah
+\[
+    \min\{449.600,\,411.800,\,374.000,\,336.200,\,298.400\}
+    =298.400\quad\Rightarrow\quad\text{V5 dipilih}.
+\]
+Setelah memilih V5, program melanjutkan pemeriksaan untuk C7, C1, dan
+pelanggan berikutnya.
+
+
+\begin{table}[H]
+\centering
+\caption{Hasil decoder sebelum repair}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrlr}
+\toprule
+Gen & Permintaan & Dipilih & Tambahan biaya (Rp) \\
+\midrule
+C16 & 5 & V5 & 298.400 \\
+C7 & 2 & V5 & 117.600 \\
+C1 & 2 & V5 & 137.200 \\
+C4 & 3 & V4 & 620.400 \\
+C6 & 5 & V3 & 647.000 \\
+C2 & 3 & V4 & 20.300 \\
+C3 & 6 & V2 & 650.500 \\
+C5 & 6 & V2 & 86.800 \\
+C8 & 4 & V1 & 539.200 \\
+C9 & 2 & V1 & 0 \\
+C10 & 4 & V4 & 81.200 \\
+C11 & 6 & V1 & 201.600 \\
+C12 & 6 & V2 & 43.400 \\
+C13 & 4 & V3 & 42.000 \\
+C14 & 7 & -- & -- \\
+C15 & 3 & V2 & 65.100 \\
+C17 & 4 & -- & -- \\
+C18 & 2 & V3 & 168.000 \\
+C19 & 7 & -- & -- \\
+C20 & 4 & V1 & 134.400 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sebelum repair terdapat 3 pelanggan belum dialokasikan. Repair memasukkan 1 dan menyisakan 2 pelanggan: C14, C17.
+\begin{table}[H]
+\centering
+\caption{Rute hasil evaluasi kromosom setelah repair}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrr}
+\toprule
+Kendaraan & Rute aktual & Muatan & Jarak km & Objektif Rp \\
+\midrule
+V1 & D--C8--C9--C19--C11--S1--C20--D & 23 & 48,0 & 897.600 \\
+V2 & D--C3--C5--C12--S4--C15--D & 21 & 48,0 & 845.800 \\
+V3 & D--C6--C13--S1--C18--D & 11 & 54,0 & 857.000 \\
+V4 & D--C4--C2--S2--C10--D & 10 & 46,0 & 721.900 \\
+V5 & D--C16--C7--C1--D & 9 & 34,0 & 553.200 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Perhitungan Muatan dan Jarak}
+Muatan setiap kendaraan adalah jumlah permintaan pelanggannya. Jarak keseluruhan adalah jumlah jarak Manhattan setiap ruas, termasuk stasiun dan perjalanan kembali ke depot. Sebagai contoh pada V1, $q_8+q_9+q_{19}+q_{11}+q_{20}=4+2+7+6+4=23$ unit, masih di bawah kapasitas 30 unit. Jarak rute V1 adalah $8+4+8+7+13+2+6=48$ km, termasuk kunjungan ke S1 dan kembali ke depot.
+\begin{table}[H]
+\centering
+\caption{Perhitungan muatan dan jarak seluruh kendaraan}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+Kendaraan & Jumlah permintaan / kapasitas & Jumlah jarak ruas (km) \\
+\midrule
+V1 & 4+2+7+6+4=23 / 30 & 8+4+8+7+13+2+6=48 \\
+V2 & 6+6+6+3=21 / 25 & 15+4+9+4+7+9=48 \\
+V3 & 5+4+2=11 / 20 & 17+2+11+12+12=54 \\
+V4 & 3+3+4=10 / 15 & 18+12+1+7+8=46 \\
+V5 & 5+2+2=9 / 10 & 4+6+7+17=34 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Perhitungan Energi dan Waktu}
+Energi perjalanan adalah $D_kh_k$; waktu tempuh adalah $2D_k$ menit, sebelum waktu tunggu, pelayanan, dan pengisian. Sisa akhir dihitung dari baterai awal ditambah pengisian dikurangi energi perjalanan. Untuk V1: energi perjalanan $48\times1{,}2=57{,}6$ kWh; dengan baterai awal 60 kWh dan pengisian 9,8 kWh, sisa akhirnya $60+9{,}8-57{,}6=12{,}2$ kWh. Energi terendah adalah 12 kWh, tepat memenuhi batas $20\%\times60=12$ kWh. Waktu tempuh $48\times2=96$ menit, ditambah layanan $5\times10=50$ menit, tunggu 19 menit, dan pengisian $9{,}8/0{,}5=19{,}6$ menit. Dengan keberangkatan pukul 08.00, total 184,6 menit menghasilkan waktu kembali pukul 11.04,6.
+\begin{table}[H]
+\centering
+\caption{Perhitungan energi dan pengisian seluruh kendaraan}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Mobil & $D$ & $h$ & Energi & Isi & Waktu isi & Sisa \\
+\midrule
+V1 & 48,0 & 1,2 & 57,6 & 9,8 & 19,6 & 12,2 \\
+V2 & 48,0 & 1,1 & 52,8 & 15,6 & 31,2 & 12,8 \\
+V3 & 54,0 & 1,0 & 54,0 & 18,0 & 36,0 & 9,0 \\
+V4 & 46,0 & 0,9 & 41,4 & 13,5 & 27,0 & 12,1 \\
+V5 & 34,0 & 0,8 & 27,2 & 0,0 & 0,0 & 7,8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dalam tabel, $D$ adalah jarak (km), $h$ konsumsi energi (kWh/km), energi, isi dan sisa dalam kWh, serta waktu isi dalam menit. Rumus yang digunakan $e_k=D_kh_k$, $E_{\mathrm{akhir},k}=B_k+g_k-e_k$, dan $t_{\mathrm{isi},k}=g_k/0{,}5$.
+\subsubsection{Perhitungan Biaya, Penalti, dan Objektif}
+Biaya operasional gabungan Rp3.875.500; penalti total Rp2.000.000; sehingga objektif Rp5.875.500. Status solusi tidak feasible.
+Contoh biaya V1: $48(7.000)+57{,}6(3.500)+210.000+150.000=\text{Rp}897.600$. Setelah seluruh biaya kendaraan dijumlahkan, $897.600+845.800+857.000+721.900+553.200=\text{Rp}3.875.500$. Pelanggan C14 dan C17 belum terlayani, sehingga penalti adalah $2\times\text{Rp}1.000.000=\text{Rp}2.000.000$. Maka fitness $\text{Rp}3.875.500+\text{Rp}2.000.000=\text{Rp}5.875.500$.
+\begin{table}[H]
+\centering
+\caption{Komponen biaya seluruh kendaraan}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Mobil & Jarak Rp & Energi Rp & Kendaraan Rp & Sopir Rp & Total Rp \\
+\midrule
+V1 & 336.000 & 201.600 & 210.000 & 150.000 & 897.600 \\
+V2 & 336.000 & 184.800 & 175.000 & 150.000 & 845.800 \\
+V3 & 378.000 & 189.000 & 140.000 & 150.000 & 857.000 \\
+V4 & 322.000 & 144.900 & 105.000 & 150.000 & 721.900 \\
+V5 & 238.000 & 95.200 & 70.000 & 150.000 & 553.200 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Setiap komponen pada tabel mengikuti $C_k=7.000D_k+3.500e_k+f_k+150.000$. Penalti pelanggan yang belum teralokasi adalah komponen penilaian, bukan biaya perjalanan yang dibayarkan. Satu kromosom ini belum membuktikan bahwa solusi yang dihasilkan optimal.
+\subsubsection{Perbandingan Sisa Baterai dengan Batas 20\%}
+\begin{table}[H]
+\centering
+\caption{Baterai hasil evaluasi kromosom manual}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrl}
+\toprule
+Kendaraan & Kapasitas & Batas & Terendah & Akhir & Aman \\
+\midrule
+V1 & 60,0 & 12,0 & 12,0 & 12,2 & Ya \\
+V2 & 50,0 & 10,0 & 12,8 & 12,8 & Ya \\
+V3 & 45,0 & 9,0 & 9,0 & 9,0 & Ya \\
+V4 & 40,0 & 8,0 & 12,1 & 12,1 & Ya \\
+V5 & 35,0 & 7,0 & 7,8 & 7,8 & Ya \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nilai terendah memeriksa setiap titik yang dicatat simulator; nilai akhir adalah sisa pada saat simulasi rute berakhir.
+\section{Baseline Random Search}
+Percobaan ini menggunakan aturan baterai minimal 20\% yang baru.
+\subsection{Tujuan dan Pengaturan}
+
+\textit{Random Search} digunakan sebagai baseline atau pembanding awal untuk
+menilai hasil metode optimasi berikutnya. Metode ini membuat urutan
+pelanggan secara acak, mengevaluasi setiap urutan, dan menyimpan hasil
+terbaik yang ditemukan. Pada percobaan ini digunakan 60 kromosom, masing-masing
+berisi 20 ID pelanggan tanpa pengulangan.
+
+\begin{table}[H]
+    \centering
+    \caption{Pengaturan percobaan Random Search}
+    \label{tab:pengaturan-rs}
+    \begin{tabular}{ll}
+        \toprule
+        Pengaturan & Nilai \\
+        \midrule
+        Dataset pelanggan & Seed 42, 20 pelanggan \\
+        Armada dan stasiun & 5 kendaraan dan 4 stasiun \\
+        Jumlah evaluasi & 60 kromosom \\
+        Seed pencarian & 0 \\
+        Decoder & \texttt{feasibility} \\
+        \textit{Insertion repair} & Aktif \\
+        Penalti pelanggan belum teralokasi & Rp1.000.000 per pelanggan \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Dataset yang digunakan adalah
+\texttt{customers\_seed\_42\_20261201\_222918.csv}. Seed pencarian 0
+mengatur urutan acak untuk percobaan ini; seed 42 adalah seed pembangkitan
+data pelanggan. Perintah setara untuk menjalankan percobaan dari direktori
+\texttt{project\_ga} adalah
+\begin{verbatim}
+python -m src.random_search --evaluations 60 --seed 0 `
+    --dataset customers_seed_42_20261201_222918.csv
+\end{verbatim}
+
+\subsection{Langkah Perhitungan}
+
+Program membentuk setiap kromosom dengan mengacak 20 pelanggan. Setiap
+kromosom diproses oleh decoder, kemudian pelanggan yang belum teralokasi
+dicoba kembali melalui \textit{insertion repair}. Rute yang terbentuk
+disimulasikan untuk menghitung biaya, penalti, dan kelayakan.
+
+Nilai objektif yang dibandingkan program adalah
+\[
+    F=\text{biaya operasional}+\text{total penalti}.
+\]
+Semakin kecil $F$, semakin rendah nilai objektifnya. Nilai terbaik hingga
+evaluasi ke-$t$ dihitung dengan
+\[
+    F_{\text{terbaik},t}=\min(F_1,F_2,\ldots,F_t).
+\]
+Program juga menyimpan solusi \textit{feasible} terbaik secara terpisah,
+yaitu solusi dengan objektif terkecil di antara solusi yang lolos pemeriksaan
+program. Pemisahan ini penting karena nilai objektif terendah belum tentu
+berasal dari solusi yang melayani semua pelanggan.
+
+
+\subsection{Hasil 60 Kromosom}
+\input{revisi_data/random_search_60_revisi}
+\subsection{Solusi Feasible Terbaik Menurut Program}
+Percobaan menggunakan seed 0, 60 evaluasi, dan penalti pelanggan Rp1.000.000. Ditemukan 0 evaluasi feasible menurut program (0,00\%). Tidak ada solusi feasible dalam batas evaluasi ini.
+Objektif terendah dari seluruh hasil adalah Rp4.911.200 (tidak feasible). 
+Rincian berikut menunjukkan objektif terendah yang belum feasible. Pelanggan belum dialokasikan: C11.
+\begin{table}[H]
+\centering
+\caption{Rute objektif terendah yang belum feasible solusi feasible terbaik menurut program}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrr}
+\toprule
+Kendaraan & Rute aktual & Muatan & Jarak km & Objektif Rp \\
+\midrule
+V1 & D--C3--C5--C15--S4--C7--D & 17 & 56,0 & 987.200 \\
+V2 & D--C9--C4--C14--C12--S4--C1--S4--D & 20 & 60,0 & 976.000 \\
+V3 & D--C6--C13--C20--S1--C16--D & 18 & 46,0 & 773.000 \\
+V4 & D--C17--C10--C8--C2--S2--D & 15 & 40,0 & 661.000 \\
+V5 & D--C19--C18--D & 9 & 30,0 & 514.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Pemeriksaan baterai solusi feasible terbaik menurut program}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrl}
+\toprule
+Kendaraan & Kapasitas & Batas 20\% & Terendah & Sisa akhir & Aman \\
+\midrule
+V1 & 60,0 & 12,0 & 14,4 & 14,6 & Ya \\
+V2 & 50,0 & 10,0 & 10,4 & 15,0 & Ya \\
+V3 & 45,0 & 9,0 & 11,0 & 14,0 & Ya \\
+V4 & 40,0 & 8,0 & 10,3 & 13,0 & Ya \\
+V5 & 35,0 & 7,0 & 11,0 & 11,0 & Ya \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nilai ``Terendah adalah energi terendah yang dicatat simulator sepanjang rute, sedangkan ``Sisa akhir adalah energi pada saat simulasi berakhir.
+
+\subsection{Pemeriksaan Baterai dan Interpretasi}
+Jika belum terdapat solusi feasible, tabel di atas menggambarkan solusi dengan objektif terendah yang ditemukan, bukan solusi lengkap yang layak.
+\section{Random Search dengan Penalti Pelanggan Terbaru}
+\subsection{Tujuan dan Pengaturan Percobaan Ulang}
+Pengujian revisi menggunakan penalti pelanggan Rp1.000.000 dan batas baterai 20\%. Angka pada laporan lama tidak digunakan sebagai hasil revisi.
+\subsection{Hasil 60 Kromosom}
+Data pada bagian ini adalah pengujian yang sama dengan baseline revisi karena baseline telah menggunakan penalti pelanggan terbaru.
+\input{revisi_data/random_search_60_revisi}
+\subsection{Solusi Terbaik dan Pemeriksaan Baterai}
+\subsection{Rincian Solusi pada Penalti Terbaru}
+Percobaan menggunakan seed 0, 60 evaluasi, dan penalti pelanggan Rp1.000.000. Ditemukan 0 evaluasi feasible menurut program (0,00\%). Tidak ada solusi feasible dalam batas evaluasi ini.
+Objektif terendah dari seluruh hasil adalah Rp4.911.200 (tidak feasible). 
+Rincian berikut menunjukkan objektif terendah yang belum feasible. Pelanggan belum dialokasikan: C11.
+\begin{table}[H]
+\centering
+\caption{Rute objektif terendah yang belum feasible rincian solusi pada penalti terbaru}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrr}
+\toprule
+Kendaraan & Rute aktual & Muatan & Jarak km & Objektif Rp \\
+\midrule
+V1 & D--C3--C5--C15--S4--C7--D & 17 & 56,0 & 987.200 \\
+V2 & D--C9--C4--C14--C12--S4--C1--S4--D & 20 & 60,0 & 976.000 \\
+V3 & D--C6--C13--C20--S1--C16--D & 18 & 46,0 & 773.000 \\
+V4 & D--C17--C10--C8--C2--S2--D & 15 & 40,0 & 661.000 \\
+V5 & D--C19--C18--D & 9 & 30,0 & 514.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Pemeriksaan baterai rincian solusi pada penalti terbaru}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrl}
+\toprule
+Kendaraan & Kapasitas & Batas 20\% & Terendah & Sisa akhir & Aman \\
+\midrule
+V1 & 60,0 & 12,0 & 14,4 & 14,6 & Ya \\
+V2 & 50,0 & 10,0 & 10,4 & 15,0 & Ya \\
+V3 & 45,0 & 9,0 & 11,0 & 14,0 & Ya \\
+V4 & 40,0 & 8,0 & 10,3 & 13,0 & Ya \\
+V5 & 35,0 & 7,0 & 11,0 & 11,0 & Ya \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nilai ``Terendah adalah energi terendah yang dicatat simulator sepanjang rute, sedangkan ``Sisa akhir adalah energi pada saat simulasi berakhir.
+
+\section{Perbandingan Random Search dan Genetic Algorithm dengan 600 Evaluasi}
+Kedua metode menggunakan data, seed 0, penalti, dan aturan baterai revisi yang sama; jumlah evaluasi masing-masing adalah 600.
+\subsection{Hasil Random Search dengan 600 Evaluasi}
+Percobaan menggunakan seed 0, 600 evaluasi, dan penalti pelanggan Rp1.000.000. Ditemukan 2 evaluasi feasible menurut program (0,33\%). Solusi feasible pertama diperoleh pada evaluasi ke-131; solusi feasible terbaik pada evaluasi ke-528.
+Objektif terendah dari seluruh hasil adalah Rp4.065.200 (feasible). Objektif feasible terbaik adalah Rp4.065.200.
+Rincian berikut menunjukkan feasible terbaik. Pelanggan belum dialokasikan: tidak ada.
+\begin{table}[H]
+\centering
+\caption{Rute feasible terbaik hasil random search dengan 600 evaluasi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrr}
+\toprule
+Kendaraan & Rute aktual & Muatan & Jarak km & Objektif Rp \\
+\midrule
+V1 & D--C8--C19--C9--C11--S3--C18--S3--D & 21 & 64,0 & 1.076.800 \\
+V2 & D--C4--C14--C15--C12--S4--C16--D & 24 & 46,0 & 824.100 \\
+V3 & D--C17--C3--C5--C7--S4--D & 18 & 46,0 & 773.000 \\
+V4 & D--C13--C6--C20--S1--D & 13 & 42,0 & 681.300 \\
+V5 & D--C10--C2--S4--C1--S4--D & 9 & 50,0 & 710.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{revisi_data/jadwal_rs_600}
+Kolom Kap./min. adalah kapasitas dan batas 20\%; Tiba/isi/akhir berturut-turut menunjukkan energi saat tiba sebelum pengisian, energi yang diisi, dan energi setelah pengisian di stasiun. Status membandingkan energi saat tiba dengan batas 20\%. Tunggu pada stasiun adalah durasi pengisian. Waktu dibulatkan pada tampilan, sedangkan perhitungan program menggunakan pecahan menit.
+
+\begin{table}[H]
+\centering
+\caption{Pemeriksaan baterai hasil random search dengan 600 evaluasi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrl}
+\toprule
+Kendaraan & Kapasitas & Batas 20\% & Terendah & Sisa akhir & Aman \\
+\midrule
+V1 & 60,0 & 12,0 & 17,0 & 17,0 & Ya \\
+V2 & 50,0 & 10,0 & 10,4 & 15,0 & Ya \\
+V3 & 45,0 & 9,0 & 9,0 & 14,0 & Ya \\
+V4 & 40,0 & 8,0 & 9,4 & 13,0 & Ya \\
+V5 & 35,0 & 7,0 & 12,0 & 12,0 & Ya \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nilai ``Terendah adalah energi terendah yang dicatat simulator sepanjang rute, sedangkan ``Sisa akhir adalah energi pada saat simulasi berakhir.
+
+\subsubsection{Pemeriksaan Baterai Solusi Terbaik Random Search}
+Perbandingan baterai terendah dan batas minimum terdapat pada tabel baterai pada bagian hasil Random Search di atas.
+\subsection{Hasil Genetic Algorithm dengan 600 Evaluasi}
+Percobaan menggunakan seed 0, 600 evaluasi, dan penalti pelanggan Rp1.000.000. Ditemukan 7 evaluasi feasible menurut program (1,17\%). Solusi feasible pertama diperoleh pada evaluasi ke-242; solusi feasible terbaik pada evaluasi ke-242.
+Objektif terendah dari seluruh hasil adalah Rp4.061.700 (feasible). Objektif feasible terbaik adalah Rp4.061.700.
+Rincian berikut menunjukkan feasible terbaik. Pelanggan belum dialokasikan: tidak ada.
+\begin{table}[H]
+\centering
+\caption{Rute feasible terbaik hasil genetic algorithm dengan 600 evaluasi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrr}
+\toprule
+Kendaraan & Rute aktual & Muatan & Jarak km & Objektif Rp \\
+\midrule
+V1 & D--C17--C3--C5--C15--C2--S2--D & 22 & 46,0 & 875.200 \\
+V2 & D--C9--C4--C14--C12--S4--C1--S4--D & 20 & 60,0 & 976.000 \\
+V3 & D--C11--C10--C8--S3--C18--S1--C20--D & 20 & 56,0 & 878.000 \\
+V4 & D--C6--C13--S1--C16--D & 14 & 42,0 & 681.300 \\
+V5 & D--C19--S1--C7--D & 9 & 44,0 & 651.200 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{revisi_data/jadwal_ga_600}
+Kolom Kap./min. adalah kapasitas dan batas 20\%; Tiba/isi/akhir berturut-turut menunjukkan energi saat tiba sebelum pengisian, energi yang diisi, dan energi setelah pengisian di stasiun. Status membandingkan energi saat tiba dengan batas 20\%. Tunggu pada stasiun adalah durasi pengisian. Waktu dibulatkan pada tampilan, sedangkan perhitungan program menggunakan pecahan menit.
+
+\begin{table}[H]
+\centering
+\caption{Pemeriksaan baterai hasil genetic algorithm dengan 600 evaluasi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrl}
+\toprule
+Kendaraan & Kapasitas & Batas 20\% & Terendah & Sisa akhir & Aman \\
+\midrule
+V1 & 60,0 & 12,0 & 13,2 & 17,0 & Ya \\
+V2 & 50,0 & 10,0 & 10,4 & 15,0 & Ya \\
+V3 & 45,0 & 9,0 & 9,0 & 10,0 & Ya \\
+V4 & 40,0 & 8,0 & 13,0 & 13,0 & Ya \\
+V5 & 35,0 & 7,0 & 10,4 & 10,4 & Ya \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nilai ``Terendah adalah energi terendah yang dicatat simulator sepanjang rute, sedangkan ``Sisa akhir adalah energi pada saat simulasi berakhir.
+
+\subsection{Perbandingan Hasil 600 Evaluasi}
+\begin{table}[H]
+\centering
+\caption{Perbandingan metode pada 600 evaluasi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrr}
+\toprule
+Ukuran & Random Search & GA \\
+\midrule
+Evaluasi & 600 & 600 \\
+Evaluasi feasible & 2 & 7 \\
+Feasible pertama & 131 & 242 \\
+Evaluasi feasible terbaik & 528 & 242 \\
+Objektif feasible terbaik (Rp) & 4.065.200 & 4.061.700 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Perbandingan Random Search dan GA dengan 20.000 Evaluasi}
+\subsection{Pengaturan Percobaan}
+Kedua metode menggunakan seed 0 dan snapshot konfigurasi revisi.
+\subsection{Ringkasan Hasil}
+\begin{table}[H]
+\centering
+\caption{Perbandingan metode pada 20.000 evaluasi}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrr}
+\toprule
+Ukuran & Random Search & GA \\
+\midrule
+Evaluasi & 20000 & 20000 \\
+Evaluasi feasible & 43 & 1037 \\
+Feasible pertama & 131 & 242 \\
+Evaluasi feasible terbaik & 7491 & 13936 \\
+Objektif feasible terbaik (Rp) & 3.650.800 & 3.495.400 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Rute Terbaik Random Search}
+Percobaan menggunakan seed 0, 20,000 evaluasi, dan penalti pelanggan Rp1.000.000. Ditemukan 43 evaluasi feasible menurut program (0,21\%). Solusi feasible pertama diperoleh pada evaluasi ke-131; solusi feasible terbaik pada evaluasi ke-7491.
+Objektif terendah dari seluruh hasil adalah Rp3.650.800 (feasible). Objektif feasible terbaik adalah Rp3.650.800.
+Rincian berikut menunjukkan feasible terbaik. Pelanggan belum dialokasikan: tidak ada.
+\begin{table}[H]
+\centering
+\caption{Rute feasible terbaik rute terbaik random search}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrr}
+\toprule
+Kendaraan & Rute aktual & Muatan & Jarak km & Objektif Rp \\
+\midrule
+V1 & D--C8--C13--C6--S1--C20--D & 17 & 48,0 & 897.600 \\
+V2 & D--C4--C14--C15--C12--S4--C16--D & 24 & 46,0 & 824.100 \\
+V3 & D--C17--C3--C1--C5--S4--C7--D & 20 & 50,0 & 815.000 \\
+V4 & D--C9--C2--C11--C10--D & 15 & 34,0 & 600.100 \\
+V5 & D--C18--C19--D & 9 & 30,0 & 514.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Pemeriksaan baterai rute terbaik random search}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrl}
+\toprule
+Kendaraan & Kapasitas & Batas 20\% & Terendah & Sisa akhir & Aman \\
+\midrule
+V1 & 60,0 & 12,0 & 12,0 & 12,2 & Ya \\
+V2 & 50,0 & 10,0 & 10,4 & 15,0 & Ya \\
+V3 & 45,0 & 9,0 & 12,0 & 12,0 & Ya \\
+V4 & 40,0 & 8,0 & 9,4 & 9,4 & Ya \\
+V5 & 35,0 & 7,0 & 11,0 & 11,0 & Ya \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nilai ``Terendah adalah energi terendah yang dicatat simulator sepanjang rute, sedangkan ``Sisa akhir adalah energi pada saat simulasi berakhir.
+
+\subsection{Rute Terbaik Genetic Algorithm}
+Percobaan menggunakan seed 0, 20,000 evaluasi, dan penalti pelanggan Rp1.000.000. Ditemukan 1037 evaluasi feasible menurut program (5,18\%). Solusi feasible pertama diperoleh pada evaluasi ke-242; solusi feasible terbaik pada evaluasi ke-13936.
+Objektif terendah dari seluruh hasil adalah Rp3.495.400 (feasible). Objektif feasible terbaik adalah Rp3.495.400.
+Rincian berikut menunjukkan feasible terbaik. Pelanggan belum dialokasikan: tidak ada.
+\begin{table}[H]
+\centering
+\caption{Rute feasible terbaik rute terbaik genetic algorithm}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrr}
+\toprule
+Kendaraan & Rute aktual & Muatan & Jarak km & Objektif Rp \\
+\midrule
+V1 & D--C17--C3--C5--C1--C7--C16--D & 25 & 40,0 & 808.000 \\
+V2 & D--C9--C14--C4--C15--C12--S4--D & 21 & 46,0 & 824.100 \\
+V3 & D--C10--C8--C11--C2--D & 17 & 36,0 & 668.000 \\
+V4 & D--C6--C13--C20--S1--D & 13 & 42,0 & 681.300 \\
+V5 & D--C19--C18--D & 9 & 30,0 & 514.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Pemeriksaan baterai rute terbaik genetic algorithm}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrl}
+\toprule
+Kendaraan & Kapasitas & Batas 20\% & Terendah & Sisa akhir & Aman \\
+\midrule
+V1 & 60,0 & 12,0 & 12,0 & 12,0 & Ya \\
+V2 & 50,0 & 10,0 & 10,4 & 15,0 & Ya \\
+V3 & 45,0 & 9,0 & 9,0 & 9,0 & Ya \\
+V4 & 40,0 & 8,0 & 9,4 & 13,0 & Ya \\
+V5 & 35,0 & 7,0 & 11,0 & 11,0 & Ya \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nilai ``Terendah adalah energi terendah yang dicatat simulator sepanjang rute, sedangkan ``Sisa akhir adalah energi pada saat simulasi berakhir.
+
+\subsection{Perbandingan Baterai Akhir}
+Batas minimum baterai dan energi terendah pada tiap rute tercantum dalam tabel kedua metode di atas. Status feasible revisi telah mencakup pemeriksaan baterai minimum.
+\section{Perbandingan Random Search dan GA pada 10 Seed}
+\subsection{Data dan Cara Perbandingan}
+Setiap metode dijalankan pada seed 0--9, masing-masing dengan 20.000 evaluasi menggunakan snapshot dataset dan konfigurasi revisi. Nilai per seed adalah objektif feasible terbaik; ``-- berarti tidak ada solusi feasible yang ditemukan dalam anggaran evaluasi.
+\subsection{Objektif Feasible Terbaik per Seed}
+\begin{table}[H]
+\centering
+\caption{Hasil revisi 20.000 evaluasi per seed}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{crrrr}
+\toprule
+Seed & RS terbaik (Rp) & GA terbaik (Rp) & Feasible RS & Feasible GA \\
+\midrule
+0 & 3.650.800 & 3.495.400 & 43 & 1037 \\
+1 & 3.687.200 & 3.536.000 & 51 & 762 \\
+2 & 3.650.100 & 3.634.700 & 64 & 636 \\
+3 & 3.554.900 & 3.518.500 & 48 & 905 \\
+4 & 3.674.600 & 3.536.700 & 48 & 764 \\
+5 & 3.647.300 & 3.525.500 & 48 & 834 \\
+6 & 3.624.200 & 3.531.800 & 52 & 1393 \\
+7 & 3.608.800 & 3.531.800 & 47 & 2158 \\
+8 & 3.692.100 & 3.529.700 & 54 & 854 \\
+9 & 3.676.000 & 3.706.800 & 50 & 650 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ringkasan Statistik}
+\begin{table}[H]
+\centering
+\caption{Statistik objektif feasible terbaik}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Metode & Seed feasible & Rata-rata & Median & Simp. baku & Terendah & Tertinggi \\
+\midrule
+RS & 10 & 3.646.600 & 3.650.450 & 41.816 & 3.554.900 & 3.692.100 \\
+GA & 10 & 3.554.690 & 3.531.800 & 64.603 & 3.495.400 & 3.706.800 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Rata-rata dan median dihitung hanya dari seed yang menemukan solusi feasible; simpangan baku adalah simpangan baku sampel. Jika jumlah seed feasible berbeda, ringkasan tidak boleh ditafsirkan sebagai perbandingan langsung tanpa memperhatikan seed yang gagal.
+\subsection{Evaluasi Feasible dan Evaluasi Terbaik}
+\begin{table}[H]
+\centering
+\caption{Jumlah evaluasi feasible dan posisi solusi terbaik}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{crrrr}
+\toprule
+Seed & Feasible RS & Feasible GA & Terbaik RS & Terbaik GA \\
+\midrule
+0 & 43 & 1037 & 7491 & 13936 \\
+1 & 51 & 762 & 4688 & 9102 \\
+2 & 64 & 636 & 12751 & 6905 \\
+3 & 48 & 905 & 16031 & 17444 \\
+4 & 48 & 764 & 10698 & 10538 \\
+5 & 48 & 834 & 13760 & 11897 \\
+6 & 52 & 1393 & 4424 & 6646 \\
+7 & 47 & 2158 & 8403 & 4930 \\
+8 & 54 & 854 & 12110 & 17783 \\
+9 & 50 & 650 & 6996 & 2914 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Interpretasi Hasil}
+Pembatasan baterai minimal memperkecil himpunan rute yang dapat diterima dibandingkan pengujian yang hanya mensyaratkan baterai tidak habis. Jumlah feasible yang teramati pada tabel adalah hasil pengujian revisi, bukan jaminan tingkat keberhasilan metode pada data lain. Satu percobaan per seed tidak membuktikan solusi optimal atau keunggulan metode untuk semua kasus.
+Pada seluruh evaluasi revisi, proporsi solusi feasible adalah 0,25\% untuk Random Search dan 5,00\% untuk GA. Dari 10 pasangan seed yang sama-sama menemukan solusi feasible, GA memperoleh objektif lebih rendah pada 9 seed, Random Search pada 1 seed, dan 0 seed menghasilkan nilai sama.
+\subsection{Pemeriksaan Aturan pada Solusi Terbaik per Seed}
+\begin{table}[H]
+\centering
+\caption{Pemeriksaan solusi terbaik per seed}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{clrrrrrrr}
+\toprule
+Seed & Metode & Min. (\%) & Baterai & Muatan & Waktu & Depot & Pelanggan & Feasible \\
+\midrule
+0 & RS & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+0 & GA & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+1 & RS & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+1 & GA & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+2 & RS & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+2 & GA & 20,33 & Ya & Ya & Ya & Ya & Ya & Ya \\
+3 & RS & 22,22 & Ya & Ya & Ya & Ya & Ya & Ya \\
+3 & GA & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+4 & RS & 21,20 & Ya & Ya & Ya & Ya & Ya & Ya \\
+4 & GA & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+5 & RS & 21,25 & Ya & Ya & Ya & Ya & Ya & Ya \\
+5 & GA & 22,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+6 & RS & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+6 & GA & 20,80 & Ya & Ya & Ya & Ya & Ya & Ya \\
+7 & RS & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+7 & GA & 20,80 & Ya & Ya & Ya & Ya & Ya & Ya \\
+8 & RS & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+8 & GA & 22,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+9 & RS & 23,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+9 & GA & 20,00 & Ya & Ya & Ya & Ya & Ya & Ya \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Persentase minimum menggunakan baterai terendah yang dicatat simulator sepanjang rute dibagi kapasitas kendaraan terkait. Tanda ``-- berarti tidak ada solusi feasible untuk diperiksa. Kolom pelanggan memeriksa kelengkapan dan keunikan berdasarkan hasil program. Urutan waktu, konsumsi energi, alur rute, dan batas kapasitas pengisian diterapkan oleh simulator saat membentuk rute; keempatnya tidak dilaporkan sebagai pemeriksaan independen terpisah. Status program mencakup pemeriksaan batas baterai revisi, namun tidak menggantikan audit independen terhadap seluruh formulasi matematis.
+\end{document}
