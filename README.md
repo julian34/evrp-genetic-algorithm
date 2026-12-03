@@ -96,7 +96,7 @@ Solusi terbaik (GA, seed 0, biaya **Rp3.495.400**, feasible, tanpa kunjungan ke 
 Butuh **Python 3.13**. Pustaka luar yang dipakai program hanya `matplotlib`; `numpy`, `pandas`, `scipy`, dan `ipykernel` dipakai untuk analisis dan notebook.
 
 ```bash
-pip install matplotlib numpy pandas scipy ipykernel
+pip install -r requirements.txt
 ```
 
 Semua perintah dijalankan **dari folder proyek** dengan bentuk `python -m src.<modul>`. Jangan jalankan `python src/xxx.py`, karena cara itu memunculkan error *relative import*.
