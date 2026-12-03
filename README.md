@@ -64,6 +64,24 @@ Parameter GA (lihat [src/config.py](src/config.py)):
 
 Random Search memakai evaluator yang sama dan jumlah evaluasi yang sama, sehingga perbandingannya adil.
 
+### Mengapa perlu metode pencarian? (ruang solusi 20!)
+
+Satu kromosom berisi urutan 20 pelanggan tanpa pengulangan, misalnya:
+
+```text
+C16 → C7 → C1 → C4 → ... → C20
+```
+
+Pelanggan pertama dapat dipilih dengan 20 cara. Setelah itu, pelanggan kedua memiliki 19 pilihan, pelanggan ketiga 18 pilihan, dan seterusnya. Jumlah urutan yang mungkin adalah:
+
+$$
+20! = 20 \times 19 \times 18 \times \cdots \times 1 = 2.432.902.008.176.640.000
+$$
+
+Angka ini adalah jumlah kemungkinan **urutan pelanggan**, bukan jumlah rute yang pasti layak. Setiap urutan masih harus diproses oleh decoder untuk membagi pelanggan ke kendaraan, lalu diperiksa terhadap kapasitas, jendela waktu layanan, jam tutup depot, dan batas baterai 20%. Karena itu, sebagian urutan menghasilkan solusi yang tidak *feasible*.
+
+Dalam eksperimen ini, setiap metode melakukan 20.000 evaluasi per seed, hanya sekitar 8 × 10⁻¹⁵ dari seluruh kemungkinan urutan. Random Search mencoba urutan secara acak, sedangkan GA memakai seleksi, crossover, dan mutasi untuk mengarahkan pencarian ke urutan yang menghasilkan solusi lebih baik. Karena tidak semua kemungkinan diperiksa, solusi terbaik yang ditemukan **belum dapat dipastikan sebagai optimum global**.
+
 ## Hasil
 
 Eksperimen dijalankan dengan **10 seed (0–9) × 20.000 evaluasi** untuk tiap algoritma. Pembahasan lengkap ada di [laporan/Revisi.pdf](laporan/Revisi.pdf).
