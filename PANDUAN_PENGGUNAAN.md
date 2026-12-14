@@ -135,7 +135,7 @@ Semua program yang membaca data memakai `customers_seed_*.csv` yang **terakhir d
 | `results/random_search_*.csv` | Riwayat Random Search |
 | `results/ga_*_history.csv` | Riwayat GA |
 | `results/ga_*_best.json` | Solusi terbaik GA dan pengaturannya |
-| `notebooks/` | Masih kosong |
+| `notebooks/` | Tautan notebook Google Colab |
 
 ## 4. Data
 

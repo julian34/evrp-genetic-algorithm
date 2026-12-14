@@ -143,7 +143,7 @@ python -m unittest discover -s tests -v
 | `--dataset nama.csv` | Memakai dataset tertentu di `data/` (bawaan: CSV pelanggan terbaru) |
 | `--log-every N` | Menampilkan kemajuan GA setiap N evaluasi |
 
-Hasil disimpan otomatis: CSV riwayat dan JSON solusi terbaik di `results/`, grafik konvergensi dan peta rute di `figures/`. Untuk mencoba tanpa terminal, buka [notebooks/jalankan_ga.ipynb](notebooks/jalankan_ga.ipynb).
+Hasil disimpan otomatis: CSV riwayat dan JSON solusi terbaik di `results/`, grafik konvergensi dan peta rute di `figures/`. Tautan notebook Google Colab ada di [notebooks/README.md](notebooks/README.md).
 
 Daftar perintah lengkap ada di [DAFTAR_PERINTAH.md](DAFTAR_PERINTAH.md), panduan rinci di [PANDUAN_PENGGUNAAN.md](PANDUAN_PENGGUNAAN.md).
 
@@ -172,7 +172,7 @@ project_ga/
 ├── data/                 vehicles.csv; data pelanggan dibuat dengan src.data_generator
 ├── results/              CSV dan JSON hasil run (tidak di-upload)
 ├── figures/              Peta data; grafik hasil run tidak di-upload
-├── notebooks/            Notebook untuk menjalankan GA
+├── notebooks/            Tautan notebook Google Colab
 └── laporan/              Laporan akhir (Revisi.tex, Revisi.pdf)
 ```
 

@@ -20,6 +20,9 @@ figures/*
 results/*
 !results/.gitkeep
 
+# Notebook tidak di-upload; tautan Colab ada di notebooks/README.md
+notebooks/*.ipynb
+
 # Laporan: hanya Revisi yang di-upload
 laporan/*
 !laporan/Revisi.tex
